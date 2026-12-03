@@ -70,7 +70,7 @@ int32_t LineSegment::GenerateLineSegment(const string& code, const string& perio
 			if ((Utils::IsSameDay(Utils::IntTimeToTs(pLineSegment->starttime), now_ts) ||
 				Utils::IsSameDay(Utils::IntTimeToTs(pLineSegment->endtime), now_ts)) && (ns->is_analysis==0)) {
 				NoticeLine* pNoticeLine = new NoticeLine;
-				memset(pNoticeLine, 0, sizeof(pNoticeLine));
+				memset(pNoticeLine, 0, sizeof(NoticeLine));
 				snprintf(pNoticeLine->code, sizeof(pNoticeLine->code), "%s", code.c_str());
 				snprintf(pNoticeLine->sec_type, sizeof(pNoticeLine->sec_type), "futures");
 				snprintf(pNoticeLine->name, sizeof(pNoticeLine->name), "%s", pSecu->display_name);
@@ -502,6 +502,11 @@ int32_t LineSegment::JudgeGap(FeatureSequenceData* pFeatureSeq, StrokeData* pStr
 
 //根据B数据判断时候有第一种情况的B破坏，返回结果 -1:出错 0:没有分型 1:顶分型 2:底分型
 int32_t LineSegment::JudgeLineInFirstCaseOfStrokeBreak(vector<StrokeData*>& vecStrokeData, size_t idx) {
+	if ((idx == 0) || ((idx + 1) >= vecStrokeData.size())) {
+		SPDLOG_WARN("JudgeLineInFirstCaseOfStrokeBreak error idx:{}, size:{}", idx, vecStrokeData.size());
+		return -1;
+	}
+
 	StrokeData* leftKline	= vecStrokeData[idx - 1];
 	StrokeData* rightKline	= vecStrokeData[idx + 1];
 	StrokeData* selfKline	= vecStrokeData[idx];
@@ -532,6 +537,11 @@ int32_t LineSegment::FindOppositeTyping(vector<StrokeData*>& strokeDatas, vector
 	}
 
 	size_t iPrevFeatureSeqSize = prevMergeFeatureSeqs.size();
+	if (iPrevFeatureSeqSize < 3) {
+		SPDLOG_WARN("FindOppositeTyping error prevMergeFeatureSeqs.size:{}", iPrevFeatureSeqSize);
+		return -1;
+	}
+
 	double frontTypingHigh = 0.0;
 	double frontTypingLow  = 0.0; 
 	Typing<FeatureSequenceData> typing;

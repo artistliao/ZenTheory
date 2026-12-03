@@ -57,11 +57,11 @@ int32_t Divergence::DivergenceHandle(const string& code, const string& period) {
 			lineSection1.end_idx = tcDatas[end_tc_idx]->start_stroke_idx - 1;
 
 			lineSection2.start_idx = tcDatas[end_tc_idx]->end_stroke_idx + 1;
-			if (next_tc_idx != 0) {
+			if (next_tc_idx > 0) {
 				lineSection2.end_idx = tcDatas[next_tc_idx]->start_stroke_idx - 1;
 			}
 			else {
-				lineSection2.end_idx = strokes.size() - 1;
+				lineSection2.end_idx = (int32_t)strokes.size() - 1;
 			}
 
 

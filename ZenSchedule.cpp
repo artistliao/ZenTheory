@@ -38,7 +38,13 @@ int32_t ZenSchedule::ReadOriginKlineDataFromDb(const string& securitiesType, con
         dbName = "futures";
     }
 
-    int32_t period_seconds = ns->m_period_lengths[period];
+    auto period_iter = ns->m_period_lengths.find(period);
+    if (period_iter == ns->m_period_lengths.end()) {
+        SPDLOG_WARN("m_period_lengths not find period:{}", period);
+        return -2;
+    }
+
+    int32_t period_seconds = period_iter->second;
     Securities* pSecurities = NULL;
     if (securitiesType == "stock") {
         auto mscim_iter = ns->m_stock_code_map.find(securitiesCode);
@@ -74,7 +80,7 @@ int32_t ZenSchedule::ReadOriginKlineDataFromDb(const string& securitiesType, con
     }
 
     size_t iPos = securitiesCode.find(".");
-    if (iPos == string::npos) {
+    if ((iPos == string::npos) || (iPos < 2)) {
         SPDLOG_WARN("error securitiesCode:{}", securitiesCode);
         return -2;
     }
@@ -105,6 +111,7 @@ int32_t ZenSchedule::ReadOriginKlineDataFromDb(const string& securitiesType, con
         while (!os1.eof())
         {
             KlineData* pKline = new KlineData;
+            memset(pKline, 0, sizeof(KlineData));
             os1 >> iId >> pKline->starttime >> pKline->open >> pKline->high >> pKline->low >> pKline->close >> volume >> pKline->amount;
             pKline->vol = int64_t(volume);
 

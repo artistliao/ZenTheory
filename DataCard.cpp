@@ -65,6 +65,7 @@ int DataCard::ReadOriginKlineDataFromFile(const string& dir) {
             istringstream iline(line);
             //KlineData* pKline = reinterpret_cast<KlineData*>(allocate_aligned(sizeof(KlineData)));
             KlineData* pKline = new KlineData;
+            memset(pKline, 0, sizeof(KlineData));
             iline >> strDate >> strHourMin >> pKline->open >> pKline->high >> pKline->low >> pKline->close >> pKline->vol >> pKline->amount;
             if (Utils::DoubleCmp(pKline->low, pKline->high) > 0) {
                 SPDLOG_WARN("error kline data, line:{}", line);
@@ -106,7 +107,13 @@ int32_t DataCard::ReadOriginKlineDataFromDb(const string& securitiesType, const 
         dbName = "futures";
     }
 
-    int32_t period_seconds = ns->m_period_lengths[period];
+    auto period_iter = ns->m_period_lengths.find(period);
+    if (period_iter == ns->m_period_lengths.end()) {
+        SPDLOG_WARN("m_period_lengths not find period:{}", period);
+        return -2;
+    }
+
+    int32_t period_seconds = period_iter->second;
     Securities* pSecurities = NULL;
     if (securitiesType == "stock") {
         auto mscim_iter = ns->m_stock_code_map.find(securitiesCode);
@@ -142,7 +149,7 @@ int32_t DataCard::ReadOriginKlineDataFromDb(const string& securitiesType, const 
     }
 
     size_t iPos = securitiesCode.find(".");
-    if (iPos == string::npos) {
+    if ((iPos == string::npos) || (iPos < 2)) {
         SPDLOG_WARN("error securitiesCode:{}", securitiesCode);
         return -2;
     }
@@ -171,6 +178,7 @@ int32_t DataCard::ReadOriginKlineDataFromDb(const string& securitiesType, const 
         while (!os1.eof())
         {
             KlineData* pKline = new KlineData;
+            memset(pKline, 0, sizeof(KlineData));
             os1 >> iId >> pKline->starttime >> pKline->open >> pKline->high >> pKline->low >> pKline->close >> volume >> pKline->amount ;
             pKline->vol = int64_t(volume);
 
@@ -259,6 +267,11 @@ int32_t DataCard::ReadFuturesTickData(const string& futures_name, const string& 
 
             vector<string> vec_ticks;
             Utils::StringSplit(line, vec_ticks, ",", false);
+            if (vec_ticks.size() < 22) {
+                SPDLOG_WARN("error tick line size:{}, line:{}", vec_ticks.size(), line);
+                continue;
+            }
+
             TickPrice* pPrice = new TickPrice;
             pPrice->price = atoi(vec_ticks[4].c_str());
             //pPrice->tick_time = int64_t(atoi(vec_ticks[0].c_str()));
@@ -292,22 +305,41 @@ int32_t DataCard::InserKlineData(const string& code, const string& period, Kline
 
     ZenTheory* ns = ZenTheory::get_instance();
     auto pTM = ns->TaskManages[code];
+    if (!pTM || !pTM->th_mutex) {
+        SPDLOG_WARN("InserKlineData TaskManages not find code:{}", code);
+        return -1;
+    }
+
     std::lock_guard<std::mutex> lck(*(pTM->th_mutex));
     //pTM->th_mutex->lock();
     //SPDLOG_WARN("mutex lock");
 
     vector<KlineData*>& oriKlines = ns->OriKlines[code][period];
+    if (oriKlines.empty()) {
+        SPDLOG_WARN("InserKlineData oriKlines is empty, code:{}, period:{}", code, period);
+        return -3;
+    }
+
     KlineData* pKline = oriKlines.back();
     int32_t kline_ts = Utils::IntTimeToTs(pKline->starttime);
     int32_t ins_kline_ts = Utils::IntTimeToTs(pNewKline->starttime);
     if (kline_ts == ins_kline_ts) {
-        pKline->open = pKline->open;
-        pKline->high = pKline->high;
-        pKline->low = pKline->low;
-        pKline->close = pKline->close;
-        pKline->vol = pKline->vol;
-        pKline->amount = pKline->amount;
+        // 同一时间戳：用推送数据更新最后一根K线，并归还临时对象
+        pKline->open = pNewKline->open;
+        pKline->high = pNewKline->high;
+        pKline->low = pNewKline->low;
+        pKline->close = pNewKline->close;
+        pKline->vol = pNewKline->vol;
+        pKline->amount = pNewKline->amount;
+        // 指标失效，等待流水线重新计算
+        pKline->dif = 0.0;
+        pKline->dea = 0.0;
+        pKline->macd = 0.0;
+        pKline->ema12 = 0.0;
+        pKline->ema26 = 0.0;
+        pKline->divergence = NO_DIVERGENCE;
         pTM->update = true;
+        ns->PutKlineData(pNewKline);
         //SPDLOG_INFO("Update Kline code:{}, starttime:{}", code, pKline->starttime);
         return 0;
     }
@@ -315,6 +347,7 @@ int32_t DataCard::InserKlineData(const string& code, const string& period, Kline
     bool bContinue = ns->JudgeContinueKlines(code, kline_ts, ins_kline_ts);
     if (bContinue) {
         pNewKline->index = pKline->index + 1;
+        pNewKline->divergence = NO_DIVERGENCE;
         oriKlines.push_back(pNewKline);
         pTM->update = true;
         SPDLOG_INFO("Insert Kline code:{}, starttime:{}", code, pNewKline->starttime);
@@ -348,6 +381,7 @@ int32_t DataCard::ReadLineSegmentFromFile(const string& code, const string& file
         istringstream iline(line);
 
         LineSegmentData* pLine = new LineSegmentData;
+        memset(pLine, 0, sizeof(LineSegmentData));
         iline >> pLine->index >> pLine->starttime >> pLine->endtime >> pLine->start_stroke_idx >> pLine->end_stroke_idx >> pLine->vol 
             >> direction >> pLine->count >> pLine->high >> pLine->low >> pLine->amount;
 
@@ -1001,7 +1035,7 @@ int32_t DataCard::WriteDivergence() {
         }
 
         size_t iPos = securitiesCode.find(".");
-        if (iPos == string::npos) {
+        if ((iPos == string::npos) || (iPos < 2)) {
             SPDLOG_WARN("error securitiesCode:{}", securitiesCode);
             continue;
         }
@@ -1018,7 +1052,7 @@ int32_t DataCard::WriteDivergence() {
 
             // full update
             SPDLOG_DEBUG("update table:{} all divergence begin", dbName + "." + tableName);
-            string allUp = "UPDATE " + dbName + "." + tableName + " SET divergence=0;";
+            string allUp = "UPDATE " + dbName + "." + tableName + " SET divergence=0 WHERE gp_id=" + std::to_string(pSecurities->gp_id) + ";";
             otl_stream os1(1, allUp.c_str(), ns->get_otl_connect());
             SPDLOG_DEBUG("update table:{} all divergence end", dbName + "." + tableName);
             stringstream ss;

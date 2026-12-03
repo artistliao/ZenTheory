@@ -185,7 +185,7 @@ start1:
 	// 
 	bool bNewFirstClassOrder = false;
 start2:
-	StrokeData* pTFLStroke = strokes[stroke_size - 3]; //pThirdFromLastStroke
+	StrokeData* pTFLStroke = (stroke_size >= 3) ? strokes[stroke_size - 3] : nullptr; //pThirdFromLastStroke
 	if ((pStroke->direction == last_trend_type) && JudgeDivergence(pTFLStroke, pStroke, code, period, last_trend_type)) {
 		if ((!haveProcessingOrder) && (bTradeInterval) && (bNewFirstClassOrder || pStroke->end_kline_idx != open_stroke_end_kline_idx) &&
 			JudgeMACD(pKline, last_trend_type, macd_critical) && JudgePrice(pStroke, pKline)) {
@@ -401,7 +401,7 @@ void TradeHandle::CoverOrder(Order* pOrder, KlineData* pKline, int32_t cover_pri
 }
 
 void TradeHandle::PutNoticeTrade(Order* pOrder, KlineData* pKline, const string& period) {
-	if (!pOrder || !pKline) {
+	if (!pOrder || !pKline || !pOrder->pSecurity) {
 		return;
 	}
 
@@ -415,7 +415,7 @@ void TradeHandle::PutNoticeTrade(Order* pOrder, KlineData* pKline, const string&
 	if ((nowTs - kline_start_ts) <= 1200) {
 		std::lock_guard<std::mutex> lock(ns->notice_mtx);
 		NoticeTrade* pNoticeTrade = new NoticeTrade;
-		memset(pNoticeTrade, 0, sizeof(pNoticeTrade));
+		memset(pNoticeTrade, 0, sizeof(NoticeTrade));
 		snprintf(pNoticeTrade->code, sizeof(pNoticeTrade->code), "%s", pOrder->pSecurity->gp_code);
 		snprintf(pNoticeTrade->sec_type, sizeof(pNoticeTrade->sec_type), "futures");
 		snprintf(pNoticeTrade->period, sizeof(pNoticeTrade->period), "%s", period.c_str());

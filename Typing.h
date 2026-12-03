@@ -141,6 +141,11 @@ int32_t Typing<T_FOR_TYPING_DATA>::FindoutAndMarkTyping(vector<T_FOR_TYPING_DATA
 //判断某个位置的kline的分型情况，返回结果 -1:出错 0:没有分型 1:顶分型 2:底分型
 template<class T_FOR_TYPING_DATA>
 int32_t Typing<T_FOR_TYPING_DATA>::JudgeTyping(vector<T_FOR_TYPING_DATA*>& forTypingData, size_t idx) {
+	if ((idx == 0) || ((idx + 1) >= forTypingData.size())) {
+		SPDLOG_WARN("JudgeTyping error idx:{}, size:{}", idx, forTypingData.size());
+		return -1;
+	}
+
 	T_FOR_TYPING_DATA* leftKline	= forTypingData[idx - 1];
 	T_FOR_TYPING_DATA* rightKline	= forTypingData[idx + 1];
 	T_FOR_TYPING_DATA* selfKline	= forTypingData[idx];
@@ -165,6 +170,11 @@ int32_t Typing<T_FOR_TYPING_DATA>::JudgeTyping(vector<T_FOR_TYPING_DATA*>& forTy
 //判断分型是否有缺口，返回结果 -1:出错 0:没有缺口 1:有缺口
 template<class T_FOR_TYPING_DATA>
 int32_t Typing<T_FOR_TYPING_DATA>::JudgeGap(vector<T_FOR_TYPING_DATA*>& forTypingData, size_t idx, int32_t iTyping) {
+	if ((idx == 0) || (idx >= forTypingData.size())) {
+		SPDLOG_WARN("JudgeGap error idx:{}, size:{}", idx, forTypingData.size());
+		return -1;
+	}
+
 	T_FOR_TYPING_DATA* leftKline = forTypingData[idx - 1];
 	T_FOR_TYPING_DATA* selfKline = forTypingData[idx];
 	if (!leftKline || !selfKline) {
@@ -189,6 +199,11 @@ int32_t Typing<T_FOR_TYPING_DATA>::JudgeGap(vector<T_FOR_TYPING_DATA*>& forTypin
 //找出分型的高低点，输出参数：high:分型高点，low:分型低点；返回结果 -1:出错 0:成功
 template<class T_FOR_TYPING_DATA>
 int32_t Typing<T_FOR_TYPING_DATA>::FindTypingHighAndLow(vector<T_FOR_TYPING_DATA*>& forTypingData, size_t idx, double& high, double& low) {
+	if ((idx == 0) || ((idx + 1) >= forTypingData.size())) {
+		SPDLOG_WARN("FindTypingHighAndLow error idx:{}, size:{}", idx, forTypingData.size());
+		return -1;
+	}
+
 	high = 0.0;
 	low = 100000000.0;
 	T_FOR_TYPING_DATA* pKline = NULL;

@@ -68,7 +68,7 @@ bool ZenTheory::run(const char *conf_file)
 		return false;
 	}
 
-	strcpy(db_name, attribute->value());
+	snprintf(db_name, sizeof(db_name), "%s", attribute->value());
 
 	attribute = root_conf->first_attribute("is_analysis", 0, false);
 	if (!attribute || *(attribute->value()) == '\0')

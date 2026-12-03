@@ -153,6 +153,11 @@ void MissingKlineCheck() {
 		try {
 			for (auto& tct : ns->m_trade_code_types) {
 				auto pTM = ns->TaskManages[tct.first];
+				if (!pTM || !pTM->th_mutex) {
+					SPDLOG_WARN("MissingKlineCheck TaskManages not find code:{}", tct.first);
+					continue;
+				}
+
 				std::lock_guard<std::mutex> lock(ns->pending_missing_kline_mtx);
 				std::lock_guard<std::mutex> lck(*(pTM->th_mutex));
 				//pTM->th_mutex->lock();
@@ -163,14 +168,18 @@ void MissingKlineCheck() {
 					SPDLOG_ERROR("m_futures_code_map not find:{}", tct.first);
 					//pTM->th_mutex->unlock();
 					//SPDLOG_WARN("mutex unlock");
-					return;
+					continue;
 				}
 
 				int32_t now_ts = int32_t(time(NULL));
 				now_ts -= now_ts % 60;
 
 				vector<KlineData*>& oriKlines = ns->OriKlines[tct.first]["1min"];
-				int32_t ori_kline_size = oriKlines.size();
+				if (oriKlines.empty()) {
+					SPDLOG_WARN("MissingKlineCheck oriKlines is empty, code:{}", tct.first);
+					continue;
+				}
+
 				KlineData* pKline = oriKlines.back();
 
 				int32_t kline_ts = Utils::IntTimeToTs(pKline->starttime);

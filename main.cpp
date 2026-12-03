@@ -62,6 +62,7 @@ class SecdataHandleServiceImpl final : public SecdataHandle::Service {
 			handleType = 1;
 			//pKline = ns->GetKlineData();
 			pKline = new KlineData;
+			memset(pKline, 0, sizeof(KlineData));
 		}
 		else {
 			pKline = *(oriKlines.rbegin());
@@ -74,7 +75,8 @@ class SecdataHandleServiceImpl final : public SecdataHandle::Service {
 			else if (ts > last_ts) {
 				handleType = 1;
 				//pKline = ns->GetKlineData();
-				pKline = new KlineData;;
+				pKline = new KlineData;
+				memset(pKline, 0, sizeof(KlineData));
 			}
 		}
 
@@ -83,6 +85,11 @@ class SecdataHandleServiceImpl final : public SecdataHandle::Service {
 			while (true)
 			{
 				auto pTM = ns->TaskManages[code];
+				if (!pTM) {
+					SPDLOG_WARN("TransferKlineData pTM is null, code:{}", code);
+					break;
+				}
+
 				if (!pTM->update) {
 					std::lock_guard<std::mutex> lck(*(pTM->th_mutex));
 					pKline->open = open;

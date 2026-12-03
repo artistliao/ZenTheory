@@ -196,8 +196,8 @@ int32_t Utils::GbkToUtf8(const string& srcFileName, const string& dstFileName)
 			return -1;
 		}
 
-		ofstream dstFile(dstFileName.c_str(), ios::binary | ios::out | ios::_Nocreate | ios::trunc);
-		if (!srcFile) {
+		ofstream dstFile(dstFileName.c_str(), ios::binary | ios::out | ios::trunc);
+		if (!dstFile) {
 			SPDLOG_WARN("open dstFileName error!");
 			return -1;
 		}
@@ -216,12 +216,12 @@ int32_t Utils::GbkToUtf8(const string& srcFileName, const string& dstFileName)
 		srcFileBuf[size] = '\0'; //0这是关键
 
 		int len = MultiByteToWideChar(CP_ACP, 0, srcFileBuf, -1, NULL, 0);
-		wchar_t* wstr = new wchar_t[len + +long(100)];
-		memset(wstr, 0, len + +long(100));
+		wchar_t* wstr = new wchar_t[len + 100];
+		memset(wstr, 0, (len + 100) * sizeof(wchar_t));
 		MultiByteToWideChar(CP_ACP, 0, srcFileBuf, -1, wstr, len);
 		len = WideCharToMultiByte(CP_UTF8, 0, wstr, -1, NULL, 0, NULL, NULL);
-		char* dstFileBuf = new char[len + +long(100)];
-		memset(dstFileBuf, 0, len + +long(100));
+		char* dstFileBuf = new char[len + 100];
+		memset(dstFileBuf, 0, len + 100);
 		WideCharToMultiByte(CP_UTF8, 0, wstr, -1, dstFileBuf, len, NULL, NULL);
 
 		dstFile.write(dstFileBuf, strlen(dstFileBuf));
